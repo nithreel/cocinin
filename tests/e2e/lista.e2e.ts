@@ -11,6 +11,19 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('Lista de la compra', () => {
+  test('buscar en «Añadir a la lista» muestra lo encontrado aunque su grupo esté plegado', async ({ page }) => {
+    // «Verduras» de «Añadir a la lista» (el último: el de arriba es el de la lista)
+    const header = page.getByRole('button', { name: /^Verduras/ }).last()
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('button', { name: 'Añadir Lechuga a la lista' })).toBeHidden()
+    await page.getByPlaceholder('Buscar o añadir ingrediente…').fill('lech')
+    await expect(page.getByRole('button', { name: 'Añadir Lechuga a la lista' })).toBeVisible()
+    // al borrar la búsqueda vuelve a quedar plegado como estaba
+    await page.getByPlaceholder('Buscar o añadir ingrediente…').fill('')
+    await expect(page.getByRole('button', { name: 'Añadir Lechuga a la lista' })).toBeHidden()
+  })
+
   test('muestra lo que hay en la lista por grupos y lo que falta en «Añadir a la lista»', async ({ page }) => {
     await expect(cartCheckbox(page, 'Yogur')).toBeVisible()
     await expect(cartCheckbox(page, 'Tomate')).toBeVisible()

@@ -226,7 +226,8 @@ export default function ShoppingListPage() {
         {missing.length > 0 && (
           <div className="space-y-4">
             {missingSections.map((section) => {
-              const isCollapsed = missingCollapse.collapsed.has(section.id)
+              // buscando, todos los grupos se abren (como en la Despensa): si no, lo encontrado quedaría oculto en uno plegado
+              const isCollapsed = !searchTerm && missingCollapse.collapsed.has(section.id)
               return (
                 <section key={section.id}>
                   <SectionHeader
@@ -236,12 +237,14 @@ export default function ShoppingListPage() {
                     onToggle={() => missingCollapse.toggle(section.id)}
                   />
                   <Collapse open={!isCollapsed}>
+                    {/* filas del mismo alto que las de la lista (40 px, 44 en móvil): con 32 px las zonas táctiles de
+                        los «+» se solapaban y era fácil añadir el de al lado */}
                     <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white dark:divide-moss-800 dark:border-moss-800 dark:bg-moss-900">
                       {section.items.map((ingredient) => (
                         <li
                           key={ingredient.id}
                           className={
-                            'flex items-center justify-between gap-3 border-l-4 py-1 pl-3 pr-2 ' + stockBorderClass(ingredient)
+                            'flex min-h-10 items-center justify-between gap-3 border-l-4 py-1 pl-3 pr-2 max-md:min-h-11 ' + stockBorderClass(ingredient)
                           }
                         >
                           <span className="text-gray-900 dark:text-gray-100">{ingredient.name}</span>
@@ -262,7 +265,7 @@ export default function ShoppingListPage() {
 
         {canCreate && (
           <ul className="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white dark:divide-moss-800 dark:border-moss-800 dark:bg-moss-900">
-            <li className="flex items-center justify-between gap-3 border-l-4 border-l-red-400 py-1 pl-3 pr-2">
+            <li className="flex min-h-10 items-center justify-between gap-3 border-l-4 border-l-red-400 py-1 pl-3 pr-2 max-md:min-h-11">
               <span className="text-gray-900 dark:text-gray-100">
                 Crear «{searchTerm}» <span className="text-xs text-gray-500 dark:text-gray-400">(nuevo, agotado)</span>
               </span>
