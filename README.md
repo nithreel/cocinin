@@ -48,8 +48,8 @@ Es una **PWA**: puedes usarla desde el navegador del ordenador o del móvil, o *
 </p>
 <p align="center">
   <img src="docs/screenshots/movil-lista.png" alt="Lista de la compra" width="19%">
-  <img src="docs/screenshots/movil-recetario.png" alt="Recetario con el selector Todas / Puedo hacerla y etiquetas" width="19%">
-  <img src="docs/screenshots/movil-receta.png" alt="Receta abierta con etiquetas, ingrediente que falta en rojo, y lápiz y ✕ en la cabecera" width="19%">
+  <img src="docs/screenshots/movil-recetario.png" alt="Recetario con el selector Todas / Puedo hacerla, etiquetas y tiempo estimado junto al nombre" width="19%">
+  <img src="docs/screenshots/movil-receta.png" alt="Receta abierta con tiempo, fila de acciones (despensa, enlace, compartir, editar, eliminar) e interruptores para agotar ingredientes" width="19%">
   <img src="docs/screenshots/movil-notas.png" alt="Notas con aviso" width="19%">
 </p>
 
