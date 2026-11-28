@@ -2,7 +2,10 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { deleteRecipe, updateRecipe } from './data'
 import { sortTags } from '../../lib/tags'
 import RecipeForm from './RecipeForm'
-import { CartIcon, ChevronIcon, PencilIcon, ShareIcon } from '../../components/icons'
+import RecipeIngredientList from './RecipeIngredientList'
+import RecipeActions from './RecipeActions'
+import { formatRecipeTime } from '../../lib/recipeExtras'
+import { ChevronIcon, ClockIcon } from '../../components/icons'
 import Collapse from '../../components/Collapse'
 import { prefersReducedMotion, tallCollapseMs } from '../../lib/motion'
 import { keepFocus } from '../../lib/keepFocus'
@@ -11,10 +14,7 @@ import { addToShoppingList, removeFromShoppingList, useShoppingList } from '../s
 import { recipeToShareText, shareText } from '../../lib/shareRecipe'
 import { useToast } from '../../components/Toast'
 import { ConfirmDelete } from '../../components/DeleteButton'
-import RemoveButton from '../../components/RemoveButton'
-import IconsReveal from '../../components/IconsReveal'
-import { rowIconButton } from '../../components/buttonStyles'
-import { ingredientsToBuy, isUsable, type RecipeStatus } from '../../lib/recipeStatus'
+import { ingredientsToBuy, type RecipeStatus } from '../../lib/recipeStatus'
 import type { Group, Ingredient, Recipe, Tag } from '../../lib/collections'
 import { inputBase } from '../../components/inputStyles'
 
@@ -24,9 +24,10 @@ const statusBorderClasses: Record<RecipeStatus, string> = {
   missing: 'border-l-red-400',
 }
 
-/** Cabecera de sección de una receta abierta: se queda pegada bajo el nombre mientras se recorre su sección. */
+/** Cabecera de sección de una receta abierta: se queda pegada bajo el nombre y la fila de acciones mientras se
+ *  recorre su sección. */
 const sectionHead =
-  'sticky top-[calc(var(--head-h)+var(--card-h,0px))] z-10 -mx-4 mb-2 bg-white px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:bg-moss-900 dark:text-gray-400'
+  'sticky top-[calc(var(--head-h)+var(--card-h,0px)+var(--actions-h,0px))] z-10 -mx-4 mb-2 bg-white px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:bg-moss-900 dark:text-gray-400'
 
 /** Nombres de etiqueta separados por « · »; cada uno es una unidad sin partir («🌶️ Picante» no se separa del emoji),
  *  con el punto pegado al nombre anterior para que no empiece línea. */
@@ -68,6 +69,9 @@ export default function RecipeCard({
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  // interruptores de despensa en los ingredientes: ocultos al abrir y se vuelven a ocultar al plegar
+  const [pantryMode, setPantryMode] = useState(false)
+  if (!open && pantryMode) setPantryMode(false)
   // borrador del título y las etiquetas mientras se edita: la cabecera de arriba los muestra en directo
   const [draftTitle, setDraftTitle] = useState(recipe.title)
   const [draftTagIds, setDraftTagIds] = useState<string[]>(recipe.tagIds ?? [])
@@ -136,6 +140,7 @@ export default function RecipeCard({
     wasOpen.current = open
   }, [open])
   const titleRef = useRef<HTMLDivElement>(null)
+  const timeLabel = formatRecipeTime(recipe.minutes)
   const recipeTags = useMemo(
     () => sortTags(tags.filter((t) => (editing ? draftTagIds : recipe.tagIds)?.includes(t.id))),
     [tags, recipe.tagIds, editing, draftTagIds],
@@ -152,6 +157,26 @@ export default function RecipeCard({
     ro.observe(title)
     return () => ro.disconnect()
   }, [])
+
+  // la fila de acciones (carrito, enlace, compartir, editar, eliminar) también se queda fija bajo el nombre; las
+  // cabeceras de sección se pegan debajo de ella con su alto real (`--actions-h`). Editando no hay fila: 0.
+  // Al plegar se conserva el valor: el contenido sigue a la vista mientras encoge y sus cabeceras no deben saltar.
+  const actionsRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const art = articleRef.current
+    const row = actionsRef.current
+    if (!art) return
+    if (editing) {
+      art.style.removeProperty('--actions-h')
+      return
+    }
+    if (!row) return
+    const apply = () => art.style.setProperty('--actions-h', `${row.getBoundingClientRect().height}px`)
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(row)
+    return () => ro.disconnect()
+  }, [editing, open])
 
   return (
     <article
@@ -189,7 +214,17 @@ export default function RecipeCard({
                 aria-expanded={open}
                 className="block w-full p-4 text-left"
               >
-                <h3 className="pr-7 text-lg font-semibold text-gray-900 dark:text-gray-100">{recipe.title}</h3>
+                {/* el tiempo va junto al nombre si cabe; si no, pasa entero a la línea de abajo (flex-wrap) */}
+                <div className="flex flex-wrap items-baseline gap-x-2 pr-7">
+                  <h3 className="min-w-0 text-lg font-semibold text-gray-900 dark:text-gray-100">{recipe.title}</h3>
+                  {timeLabel && (
+                    <span className="flex items-center gap-1 self-center whitespace-nowrap text-xs text-gray-500 dark:text-gray-400" title="Tiempo estimado">
+                      <ClockIcon />
+                      <span className="sr-only">Tiempo estimado: </span>
+                      {timeLabel}
+                    </span>
+                  )}
+                </div>
                 {recipeTags.length > 0 && (
                   <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400"><TagNames tags={recipeTags} /></p>
                 )}
@@ -229,96 +264,48 @@ export default function RecipeCard({
                 instructions: recipe.instructions,
                 ingredients: recipe.ingredients,
                 tagIds: recipe.tagIds ?? [],
+                minutes: recipe.minutes,
+                link: recipe.link,
               }}
               title={draftTitle}
               onTitleChange={setDraftTitle}
               onTagsChange={setDraftTagIds}
               submitLabel="Guardar cambios"
               onSubmit={(values) =>
-                updateRecipe(recipe.id, values.title, values.instructions, values.ingredients, values.tagIds)
+                updateRecipe(recipe.id, values.title, values.instructions, values.ingredients, values.tagIds, values)
               }
               onDone={() => setEditing(false)}
             />
           ) : (
             <>
-              {/* acciones de la receta en su fila, sobre «Ingredientes»: a la izquierda añadir lo que falta a la lista y a la derecha compartir, editar y eliminar; así el título y las etiquetas usan todo el ancho de la cabecera */}
-              <div className="flex items-center justify-between pb-2">
-              <div className="flex items-center">
-                {(toBuy.length > 0 || adding) && (
-                  <button
-                    type="button"
-                    onClick={handleAddMissing}
-                    aria-label={`Añadir a la lista de la compra lo que falta (${adding ? flashIds.size : toBuy.length})`}
-                    title={`Añadir a la lista lo que falta (${adding ? flashIds.size : toBuy.length})`}
-                    className={
-                      'cart-btn ripple relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-emerald-700 after:absolute after:-inset-2 after:content-[\'\'] dark:text-gray-400 dark:hover:bg-moss-800 dark:hover:text-emerald-400' +
-                      (adding ? ' cart-done' : '')
-                    }
-                  >
-                    <span className="cart-ico">
-                      <CartIcon className="h-5 w-5" />
-                    </span>
-                    <svg viewBox="0 0 24 24" className="add-check absolute h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M5 12.5l4.5 4.5L19 7" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-              <IconsReveal show={!confirmingDelete} className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    aria-label={`Compartir «${recipe.title}»`}
-                    title="Compartir la receta (WhatsApp)"
-                    className={rowIconButton}
-                  >
-                    <ShareIcon />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraftTitle(recipe.title)
-                      setDraftTagIds(recipe.tagIds ?? [])
-                      setEditing(true)
-                    }}
-                    aria-label={`Editar «${recipe.title}»`}
-                    title="Editar la receta"
-                    className={rowIconButton}
-                  >
-                    <PencilIcon />
-                  </button>
-                  <RemoveButton trash row={false} onRemove={() => setConfirmingDelete(true)} label={`Eliminar «${recipe.title}»`} title="Eliminar la receta" />
-              </IconsReveal>
-              </div>
+              <RecipeActions
+                ref={actionsRef}
+                title={recipe.title}
+                link={recipe.link}
+                missingCount={adding ? flashIds.size : toBuy.length}
+                adding={adding}
+                confirmingDelete={confirmingDelete}
+                pantryMode={pantryMode}
+                onTogglePantry={() => setPantryMode((v) => !v)}
+                onAddMissing={handleAddMissing}
+                onShare={handleShare}
+                onEdit={() => {
+                  setDraftTitle(recipe.title)
+                  setDraftTagIds(recipe.tagIds ?? [])
+                  setEditing(true)
+                }}
+                onDelete={() => setConfirmingDelete(true)}
+              />
               <section>
               <h4 className={sectionHead}>Ingredientes</h4>
               {/* pb-8 (≥ alto del título fijo): al acabar la sección el título queda sobre espacio vacío y no a medias sobre la última fila */}
-              <ul className="space-y-1 pb-8 text-sm text-gray-600 dark:text-gray-300">
-                {recipe.ingredients.map((ri) => {
-                  const ing = ingredientsById.get(ri.ingredientId)
-                  const expired = !!ing?.inPantry && !isUsable(ing)
-                  const have = isUsable(ing)
-                  const missingOptional = !have && ri.optional
-                  return (
-                    <li
-                      key={ri.ingredientId}
-                      className={
-                        (flashIds.has(ri.ingredientId) ? 'row-flash ' : '') +
-                        (have
-                          ? ''
-                          : missingOptional
-                            ? 'text-amber-700 dark:text-amber-400'
-                            : 'font-medium text-red-700 dark:text-red-400')
-                      }
-                    >
-                      {ing?.name ?? '(ingrediente eliminado: edita la receta para quitarlo)'}
-                      {ri.quantity && ` — ${ri.quantity}${ri.unit ? ` ${ri.unit}` : ''}`}
-                      {expired && ' — ⚠ caducado'}
-                      {ri.optional && ' (opcional)'}
-                    </li>
-                  )
-                })}
-              </ul>
+              <RecipeIngredientList
+                items={recipe.ingredients}
+                ingredientsById={ingredientsById}
+                shoppingItems={shoppingItems}
+                flashIds={flashIds}
+                showSwitches={pantryMode}
+              />
               </section>
 
               {recipe.instructions && (

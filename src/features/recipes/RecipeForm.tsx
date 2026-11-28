@@ -6,6 +6,8 @@ import SegmentedToggle from '../../components/SegmentedToggle'
 import SearchInput from '../../components/SearchInput'
 import { matchesSearch } from '../../lib/search'
 import { sortTags } from '../../lib/tags'
+import { parseRecipeLink, parseRecipeTime } from '../../lib/recipeExtras'
+import RecipeExtrasFields from './RecipeExtrasFields'
 import { inputBase, inputCompact, inputField } from '../../components/inputStyles'
 
 interface SelectedIngredient {
@@ -19,6 +21,10 @@ export interface RecipeFormValues {
   instructions: string
   ingredients: RecipeIngredient[]
   tagIds: string[]
+  /** tiempo estimado en minutos (opcional) */
+  minutes?: number
+  /** enlace a la receta original (opcional) */
+  link?: string
 }
 
 /** Crear o editar una receta. Solo ofrece ingredientes de grupos de comida (y los que ya tenga); descarta los que
@@ -64,6 +70,9 @@ export default function RecipeForm({
     return initialSelected
   })
   const [tagIds, setTagIds] = useState<string[]>(initial?.tagIds ?? [])
+  const [hours, setHours] = useState(initial?.minutes ? String(Math.floor(initial.minutes / 60) || '') : '')
+  const [mins, setMins] = useState(initial?.minutes ? String(initial.minutes % 60 || '') : '')
+  const [link, setLink] = useState(initial?.link ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -129,6 +138,11 @@ export default function RecipeForm({
     setError(null)
     if (!title.trim()) return
     if (Object.keys(selected).length === 0) return setError('Marca al menos un ingrediente de la receta.')
+    // un tiempo o enlace no válido no se guarda (ni borra el que ya hubiera): se avisa
+    const time = parseRecipeTime(hours, mins)
+    if (!time.ok) return setError(time.error)
+    const url = parseRecipeLink(link)
+    if (!url.ok) return setError(url.error)
     setSubmitting(true)
     try {
       const recipeIngredients: RecipeIngredient[] = Object.entries(selected).map(
@@ -139,7 +153,14 @@ export default function RecipeForm({
           optional,
         }),
       )
-      await onSubmit({ title: title.trim(), instructions: instructions.trim(), ingredients: recipeIngredients, tagIds })
+      await onSubmit({
+        title: title.trim(),
+        instructions: instructions.trim(),
+        ingredients: recipeIngredients,
+        tagIds,
+        minutes: time.value,
+        link: url.value,
+      })
       onDone()
     } finally {
       setSubmitting(false)
@@ -187,6 +208,15 @@ export default function RecipeForm({
           })}
         </div>
       )}
+
+      <RecipeExtrasFields
+        hours={hours}
+        minutes={mins}
+        link={link}
+        onHours={setHours}
+        onMinutes={setMins}
+        onLink={setLink}
+      />
 
       <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Ingredientes</p>
       {availableIngredients.length > 0 && (

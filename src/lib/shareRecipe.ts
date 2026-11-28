@@ -1,5 +1,6 @@
 import type { Ingredient, Recipe, Tag } from './collections'
 import { sortTags } from './tags'
+import { formatRecipeTime, safeRecipeLink } from './recipeExtras'
 
 /** Texto de una receta con el formato de WhatsApp (*negrita*, _cursiva_, viñetas): título, etiquetas (en el orden de la app),
  *  ingredientes y preparación. Los ingredientes ya eliminados de la despensa se omiten: no tienen nombre. */
@@ -8,6 +9,8 @@ export function recipeToShareText(recipe: Recipe, ingredientsById: Map<string, I
   const tagNames = sortTags(tags.filter((t) => recipe.tagIds?.includes(t.id))).map((t) => t.name)
   const lines: string[] = [`*${recipe.title}*`]
   if (tagNames.length > 0) lines.push(`_${tagNames.join(' · ')}_`)
+  const time = formatRecipeTime(recipe.minutes)
+  if (time) lines.push(`⏱ ${time}`)
 
   const ingredientLines = recipe.ingredients.flatMap((ri) => {
     const name = ingredientsById.get(ri.ingredientId)?.name
@@ -19,6 +22,8 @@ export function recipeToShareText(recipe: Recipe, ingredientsById: Map<string, I
 
   const steps = recipe.instructions.trim()
   if (steps) lines.push('', '*Preparación*', steps)
+  const link = safeRecipeLink(recipe.link)
+  if (link) lines.push('', link)
   return lines.join('\n')
 }
 

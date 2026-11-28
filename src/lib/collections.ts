@@ -62,6 +62,10 @@ export interface Recipe {
   createdAt: number
   /** id del lote si vino del importador (permite deshacer la importación) */
   importada?: string
+  /** tiempo estimado en minutos (opcional: sin él no se muestra el reloj) */
+  minutes?: number
+  /** enlace a la receta original (vídeo, web…); opcional */
+  link?: string
 }
 
 /** Etiqueta del recetario (Postre, Fría…): se crean y gestionan aparte, como los grupos. */

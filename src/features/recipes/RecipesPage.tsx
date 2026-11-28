@@ -157,7 +157,7 @@ export default function RecipesPage() {
           ingredients={ingredients}
           groups={groups}
           tags={tags}
-          onSubmit={(values) => addRecipe(values.title, values.instructions, values.ingredients, values.tagIds)}
+          onSubmit={(values) => addRecipe(values.title, values.instructions, values.ingredients, values.tagIds, values)}
           onDone={() => setShowForm(false)}
         />
       </Collapse>

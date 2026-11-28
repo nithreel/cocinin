@@ -6,6 +6,7 @@ import { cancelButton, primaryButton } from '../../components/buttonStyles'
 import BackupButton from '../../components/BackupButton'
 import { XIcon } from '../../components/icons'
 import { parseImport, resolveRecipes } from '../../lib/importRecipes'
+import { formatRecipeTime } from '../../lib/recipeExtras'
 import { planImportTags, tagKey } from '../../lib/tags'
 import { tagsCol } from '../../lib/collections'
 import type { Group, Ingredient, Recipe, Tag } from '../../lib/collections'
@@ -14,13 +15,14 @@ import { inputBase, inputCompact } from '../../components/inputStyles'
 /** Texto que se pega en Claude web junto con la copia de seguridad y la receta. */
 const CLAUDE_PROMPT = `Te paso la copia de seguridad de mi cocina (JSON) y una receta. Devuélveme SOLO un JSON, sin explicaciones, con esta forma:
 
-{"recipes":[{"title":"…","instructions":"…","ingredients":[{"name":"…","quantity":"…","unit":"…","optional":false}],"tags":["…"]}]}
+{"recipes":[{"title":"…","minutes":45,"instructions":"…","ingredients":[{"name":"…","quantity":"…","unit":"…","optional":false}],"tags":["…"]}]}
 
 Reglas:
 - "name" debe ser EXACTAMENTE el nombre de un ingrediente de "ingredients" de la copia (aunque esté mal escrito). No inventes ingredientes: si falta alguno, ponlo igualmente con su nombre y yo decido si lo creo.
 - "quantity": número, fracción o rango con guion ("1", "1/2", "700-800"); vacío si es «al gusto». "unit" en castellano y minúscula (gramos, ml, cucharada, diente, lata, Ud…); vacío si no hay cantidad.
 - Si un ingrediente se usa varias veces, suma las cantidades en una sola entrada. "optional": true solo si la receta lo marca como opcional.
 - "instructions": cabecera solo con lo que diga la receta (raciones, horno…; no inventes), línea en blanco, pasos numerados "1. Título corto: texto en infinitivo.", y al final, si hay alternativas reales, una línea "Sustituciones: …". Sin comentarios de relleno, bromas ni primera persona.
+- "minutes": tiempo total estimado (preparación + cocción + reposos) en minutos, número entero. Usa el que indique la receta; si no lo dice, estímalo con los tiempos de los pasos.
 - El agua no es ingrediente.
 - "tags": 1 a 3 etiquetas que clasifiquen la receta (p. ej. caliente o fría, postre, plato principal…). USA COMO FILTRO las etiquetas que ya existen en "tags" de la copia: elige solo entre ellas y copia su "name" EXACTAMENTE, emoji incluido. Crea una etiqueta nueva únicamente si ninguna de las existentes encaja, y nunca una parecida a otra que ya exista (no «Postres» si existe «Postre», ni «Postre» si existe «🍰 Postre»). Si la copia aún no tiene etiquetas, propón las tuyas, cortas y en castellano.`
 
@@ -160,6 +162,7 @@ export default function ImportRecipes({
       title: r.recipe.title,
       instructions: r.recipe.instructions,
       ingredients: r.ingredients,
+      ...(r.recipe.minutes ? { minutes: r.recipe.minutes } : {}),
       tagIds: [...new Set(r.recipe.tags.map((t) => plan.idByKey.get(tagKey(t))!).filter(Boolean))],
     }))
     const previousText = text
@@ -294,6 +297,7 @@ export default function ImportRecipes({
                   <summary className="cursor-pointer list-none text-gray-600 marker:hidden dark:text-gray-400">
                     {r.ingredients.length}/{r.lines.length} ingredientes
                     {r.recipe.instructions ? ' · con preparación' : ' · sin preparación'}
+                    {r.recipe.minutes ? ` · ${formatRecipeTime(r.recipe.minutes)}` : ''}
                     <span className="ml-1 text-emerald-700 group-open:hidden dark:text-emerald-400">Ver</span>
                     <span className="ml-1 hidden text-emerald-700 group-open:inline dark:text-emerald-400">Ocultar</span>
                   </summary>

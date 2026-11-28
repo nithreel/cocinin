@@ -63,4 +63,16 @@ describe('recipeToShareText', () => {
   it('ignora etiquetas que ya no existen', () => {
     expect(recipeToShareText({ ...base, tagIds: ['t1', 'borrada'] }, byId, tags).split('\n')[1]).toBe('_Plato único_')
   })
+
+  it('añade el tiempo bajo las etiquetas y el enlace al final', () => {
+    const lines = recipeToShareText({ ...base, minutes: 90, link: 'https://youtu.be/abc' }, byId, tags).split('\n')
+    expect(lines[2]).toBe('⏱ 1h 30min')
+    expect(lines.at(-1)).toBe('https://youtu.be/abc')
+  })
+
+  it('omite un tiempo no válido y un enlace que no es web', () => {
+    const text = recipeToShareText({ ...base, minutes: -5, link: 'javascript:alert(1)' }, byId, tags)
+    expect(text).not.toContain('⏱')
+    expect(text).not.toContain('javascript')
+  })
 })

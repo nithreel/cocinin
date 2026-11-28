@@ -1,4 +1,5 @@
 import { normalizeText } from './search'
+import { MAX_RECIPE_MINUTES } from './recipeExtras'
 import type { Ingredient, Recipe, RecipeIngredient } from './collections'
 
 export const MAX_IMPORT_RECIPES = 20
@@ -19,6 +20,8 @@ export interface ImportedRecipe {
   instructions: string
   ingredients: ImportedRecipeIngredient[]
   tags: string[]
+  /** tiempo total estimado en minutos; ausente si no viene */
+  minutes?: number
 }
 
 export type ParseResult = { ok: true; recipes: ImportedRecipe[] } | { ok: false; error: string }
@@ -52,6 +55,17 @@ function parseIngredient(raw: unknown, where: string): ImportedRecipeIngredient 
   }
 }
 
+/** Minutos: número entero positivo (también «45» como texto). 0 o ausente = sin tiempo. */
+function parseMinutes(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined
+  const n = typeof raw === 'string' ? Number(raw.trim()) : raw
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > MAX_RECIPE_MINUTES) {
+    throw new Error('«minutes» debe ser un número de minutos')
+  }
+  const m = Math.round(n)
+  return m > 0 ? m : undefined
+}
+
 function parseTags(raw: unknown): string[] {
   if (raw === undefined || raw === null) return []
   if (!Array.isArray(raw)) throw new Error('«tags» debe ser una lista de textos')
@@ -73,7 +87,8 @@ function parseRecipe(raw: unknown, index: number): ImportedRecipe {
     if (!Array.isArray(r.ingredients) || r.ingredients.length === 0) throw new Error('«ingredients» debe ser una lista con algo dentro')
     if (r.ingredients.length > MAX_INGREDIENTS) throw new Error('demasiados ingredientes')
     const ingredients = r.ingredients.map((ing, i) => parseIngredient(ing, `«${title}», ingrediente ${i + 1}`))
-    return { title, instructions, ingredients, tags: parseTags(r.tags) }
+    const minutes = parseMinutes(r.minutes)
+    return { title, instructions, ingredients, tags: parseTags(r.tags), ...(minutes ? { minutes } : {}) }
   } catch (e) {
     throw new Error(`${where}: ${(e as Error).message}`)
   }

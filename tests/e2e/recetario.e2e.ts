@@ -85,6 +85,86 @@ test.describe('Recetario: leer', () => {
   })
 })
 
+test.describe('Recetario: tiempo, enlace y agotar', () => {
+  test('tiempo y enlace son opcionales: sin rellenar no salen; rellenos se ven y se pueden vaciar', async ({ page }) => {
+    const c = card(page, 'Ensalada de tomate')
+    await expect(c.getByTitle('Tiempo estimado')).toHaveCount(0)
+    await titleBtn(page, 'Ensalada de tomate').click()
+    await expect(c.getByRole('link', { name: 'Abrir el enlace de «Ensalada de tomate»' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Editar «Ensalada de tomate»' }).click()
+    await page.getByLabel('Horas').fill('1')
+    await page.getByLabel('Minutos').fill('5')
+    await page.getByLabel('Enlace (opcional)').fill('youtu.be/abc')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(c.getByTitle('Tiempo estimado')).toHaveText('Tiempo estimado: 1h 5min')
+    await expect(c.getByRole('link', { name: 'Abrir el enlace de «Ensalada de tomate»' })).toHaveAttribute('href', 'https://youtu.be/abc')
+    await expect.poll(async () => (await recipeDocs()).find((r) => r.id === 'r-ensalada')?.data.minutes).toBe(65)
+    // vaciarlos los quita del documento
+    await page.getByRole('button', { name: 'Editar «Ensalada de tomate»' }).click()
+    await page.getByLabel('Horas').fill('')
+    await page.getByLabel('Minutos').fill('')
+    await page.getByLabel('Enlace (opcional)').fill('')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(c.getByTitle('Tiempo estimado')).toHaveCount(0)
+    await expect.poll(async () => {
+      const d = (await recipeDocs()).find((r) => r.id === 'r-ensalada')!.data
+      return 'minutes' in d || 'link' in d
+    }).toBe(false)
+  })
+
+  test('un tiempo negativo o un enlace que no es web no se guardan ni borran lo que había', async ({ page }) => {
+    await titleBtn(page, 'Ensalada de tomate').click()
+    const edit = () => page.getByRole('button', { name: 'Editar «Ensalada de tomate»' }).click()
+    await edit()
+    await page.getByLabel('Minutos').fill('30')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect.poll(async () => (await recipeDocs()).find((r) => r.id === 'r-ensalada')?.data.minutes).toBe(30)
+    await edit()
+    await page.getByLabel('Minutos').fill('-10')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'El tiempo debe ser un número positivo.' })).toBeVisible()
+    await page.getByLabel('Minutos').fill('30')
+    await page.getByLabel('Enlace (opcional)').fill('ftp://a.es')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'El enlace debe ser una web' })).toBeVisible()
+    expect((await recipeDocs()).find((r) => r.id === 'r-ensalada')?.data.minutes).toBe(30)
+  })
+
+  test('menos de una hora se muestra solo en minutos', async ({ page }) => {
+    await titleBtn(page, 'Ensalada de tomate').click()
+    await page.getByRole('button', { name: 'Editar «Ensalada de tomate»' }).click()
+    await page.getByLabel('Minutos').fill('45')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(card(page, 'Ensalada de tomate').getByTitle('Tiempo estimado')).toHaveText('Tiempo estimado: 45min')
+  })
+
+  test('el interruptor de un ingrediente de la receta lo agota en la despensa, ofrece añadirlo a la lista y lo repone', async ({ page }) => {
+    await titleBtn(page, 'Ensalada de tomate').click()
+    const c = card(page, 'Ensalada de tomate')
+    const sw = c.getByRole('switch', { name: /^Cebolla:/ })
+    // ocultos por defecto: se muestran con el icono de despensa
+    await expect(sw).toHaveCount(0)
+    await c.getByRole('button', { name: 'Mostrar los interruptores de despensa' }).click()
+    await expect(sw).toHaveAttribute('aria-checked', 'true')
+    await sw.click()
+    await expect.poll(async () => (await readCollection('ingredients')).find((i) => i.id === 'i-cebolla')?.data.inPantry).toBe(false)
+    await expect(sw).toHaveAttribute('aria-checked', 'false')
+    // anota quién lo agotó, como la Despensa (el notifier no le avisa a él)
+    expect((await readCollection('ingredients')).find((i) => i.id === 'i-cebolla')?.data.by).toBeTruthy()
+    await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
+    await expect.poll(async () => (await readCollection('shoppingList')).some((s) => s.data.ingredientId === 'i-cebolla')).toBe(true)
+    await sw.click()
+    await expect.poll(async () => (await readCollection('ingredients')).find((i) => i.id === 'i-cebolla')?.data.inPantry).toBe(true)
+    // se ocultan con el mismo icono y, al plegar y volver a abrir, salen ocultos
+    await c.getByRole('button', { name: 'Ocultar los interruptores de despensa' }).click()
+    await expect(sw).toHaveCount(0)
+    await c.getByRole('button', { name: 'Mostrar los interruptores de despensa' }).click()
+    await c.getByRole('button', { name: 'Plegar la receta' }).click()
+    await titleBtn(page, 'Ensalada de tomate').click()
+    await expect(sw).toHaveCount(0)
+  })
+})
+
 test.describe('Recetario: filtros y búsqueda', () => {
   test('«Puedo hacerla» deja solo las recetas con todos los ingredientes disponibles', async ({ page }) => {
     const toggle = page.getByRole('group', { name: 'Filtrar recetas' })

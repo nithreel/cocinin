@@ -1,9 +1,15 @@
-import { arrayRemove, deleteDoc, doc, getDocsFromCache, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { arrayRemove, deleteDoc, deleteField, doc, getDocsFromCache, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { currentUid, db } from '../../firebase'
 import { recipesCol, tagsCol, type RecipeIngredient } from '../../lib/collections'
 import type { LegacyMigrationPlan } from '../../lib/tags'
 
 export { useRecipes, useTags } from '../../lib/AppDataContext'
+
+/** Tiempo estimado y enlace: opcionales; sin valor no se guardan. */
+export interface RecipeExtras {
+  minutes?: number
+  link?: string
+}
 
 /*
  * Las escrituras no esperan la confirmación del servidor: Firestore ya las aplica en la caché local y las sube
@@ -14,19 +20,38 @@ export async function addRecipe(
   instructions: string,
   ingredients: RecipeIngredient[],
   tagIds: string[] = [],
+  { minutes, link }: RecipeExtras = {},
 ) {
-  void setDoc(doc(recipesCol), { title, instructions, ingredients, tagIds, createdAt: Date.now(), by: currentUid() })
+  void setDoc(doc(recipesCol), {
+    title,
+    instructions,
+    ingredients,
+    tagIds,
+    ...(minutes ? { minutes } : {}),
+    ...(link ? { link } : {}),
+    createdAt: Date.now(),
+    by: currentUid(),
+  })
 }
 
-/** Sustituye título, preparación, ingredientes y etiquetas; conserva `createdAt` y el lote de importación. */
+/** Sustituye título, preparación, ingredientes, etiquetas, tiempo y enlace (vaciados se borran del documento);
+ *  conserva `createdAt` y el lote de importación. */
 export async function updateRecipe(
   id: string,
   title: string,
   instructions: string,
   ingredients: RecipeIngredient[],
   tagIds: string[] = [],
+  { minutes, link }: RecipeExtras = {},
 ) {
-  void updateDoc(doc(recipesCol, id), { title, instructions, ingredients, tagIds })
+  void updateDoc(doc(recipesCol, id), {
+    title,
+    instructions,
+    ingredients,
+    tagIds,
+    minutes: minutes || deleteField(),
+    link: link || deleteField(),
+  })
 }
 
 /** Borra la receta; sus ingredientes y etiquetas no se tocan. */
@@ -36,7 +61,7 @@ export async function deleteRecipe(id: string) {
 
 /** Añade recetas importadas (siempre documentos nuevos) marcadas con un id de lote. Devuelve ese id. */
 export async function addImportedRecipes(
-  recipes: { title: string; instructions: string; ingredients: RecipeIngredient[]; tagIds: string[] }[],
+  recipes: { title: string; instructions: string; ingredients: RecipeIngredient[]; tagIds: string[]; minutes?: number }[],
   newTags: { id: string; name: string }[] = [],
 ): Promise<string> {
   const batchId = String(Date.now())

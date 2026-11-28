@@ -39,10 +39,30 @@ export function ShareIcon() {
   )
 }
 
-/** Pestaña Despensa. */
-export function PantryIcon() {
+/** Reloj del tiempo estimado de una receta. */
+export function ClockIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   return (
-    <Icon>
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  )
+}
+
+/** Enlace externo (abrir la receta original). */
+export function LinkIcon() {
+  return (
+    <Icon className="h-5 w-5">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+    </Icon>
+  )
+}
+
+/** Pestaña Despensa. */
+export function PantryIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
       <path d="M8.5 3h7" />
       <rect x="5" y="6" width="14" height="15" rx="4" />
       <path d="M5 12.5h14" />

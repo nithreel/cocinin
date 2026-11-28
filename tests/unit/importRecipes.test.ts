@@ -57,3 +57,24 @@ describe('resolveRecipes', () => {
     expect(run(['Ricota'], existing).duplicateTitle).toBe(true)
   })
 })
+
+describe('parseImport: minutes', () => {
+  const one = (extra: object) =>
+    parseImport(JSON.stringify({ recipes: [{ title: 'T', ingredients: [{ name: 'Sal' }], ...extra }] }))
+  it('acepta número o texto numérico', () => {
+    expect(one({ minutes: 45 })).toMatchObject({ ok: true, recipes: [{ minutes: 45 }] })
+    expect(one({ minutes: '90' })).toMatchObject({ ok: true, recipes: [{ minutes: 90 }] })
+  })
+  it('ausente o 0 = sin tiempo', () => {
+    const r = one({ minutes: 0 })
+    expect(r.ok && 'minutes' in r.recipes[0]).toBe(false)
+    const r2 = one({})
+    expect(r2.ok && 'minutes' in r2.recipes[0]).toBe(false)
+  })
+  it('un valor que no es número, negativo o más de 7 días da error', () => {
+    expect(one({ minutes: 'una hora' }).ok).toBe(false)
+    expect(one({ minutes: -5 }).ok).toBe(false)
+    expect(one({ minutes: 10081 }).ok).toBe(false)
+  })
+  it('redondea los decimales', () => expect(one({ minutes: 44.6 })).toMatchObject({ ok: true, recipes: [{ minutes: 45 }] }))
+})
