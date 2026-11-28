@@ -1,5 +1,7 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useEffect } from 'react'
 import { primaryButton } from './buttonStyles'
+import { setAppUpdatePending } from '../lib/appUpdate'
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
 
@@ -17,6 +19,9 @@ export default function UpdatePrompt() {
       if (registration) window.setInterval(() => void registration.update(), CHECK_EVERY_MS)
     },
   })
+
+  // «Acerca de» (Ajustes) lo consulta para no decir «Al día» con una versión nueva esperando
+  useEffect(() => setAppUpdatePending(needRefresh), [needRefresh])
 
   if (!needRefresh) return null
   return (

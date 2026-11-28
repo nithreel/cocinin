@@ -4,6 +4,7 @@ import StickyHeader from '../../components/StickyHeader'
 import Switch from '../../components/Switch'
 import { outlineButton } from '../../components/buttonStyles'
 import { downloadBackup } from '../../lib/backup'
+import { useAppUpdatePending } from '../../lib/appUpdate'
 import { cachedLatestRelease, compareVersions } from '../../lib/releases'
 import { updateSettings, useSettings, type MotionMode, type ThemeMode } from '../../lib/settings'
 import { wakeLockSupported } from '../../lib/wakeLock'
@@ -83,8 +84,11 @@ function DownloadRow({ withUsers }: { withUsers: boolean }) {
   )
 }
 
-/** Estado de la versión: solo con lo que ya se sabe (la consulta diaria del admin a GitHub), sin preguntar de nuevo. */
-function versionStatus(isAdmin: boolean) {
+/** Estado de la versión: solo con lo que ya se sabe, sin preguntar de nuevo. Primero, si hay una versión nueva de la
+ *  app esperando a «Actualizar» (para todos); después, la consulta diaria del admin a GitHub, que puede ir por
+ *  detrás de lo desplegado (por eso no basta para decir «Al día»). */
+function versionStatus(isAdmin: boolean, updatePending: boolean) {
+  if (updatePending) return { ok: false, text: 'Hay una versión nueva lista: pulsa «Actualizar» arriba' }
   const latest = isAdmin ? cachedLatestRelease() : null
   if (!latest) return null
   return compareVersions(latest.tag, __APP_VERSION__) > 0 ? { ok: false, text: `Hay una versión nueva en GitHub: ${latest.tag}` } : { ok: true, text: 'Al día' }
@@ -98,7 +102,7 @@ export default function SettingsPage() {
   const canWake = wakeLockSupported()
   // en PC Chrome tiene navigator.vibrate pero no vibra nada: solo en pantallas táctiles
   const canVibrate = typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches
-  const status = versionStatus(isAdmin)
+  const status = versionStatus(isAdmin, useAppUpdatePending())
 
   return (
     <div>
