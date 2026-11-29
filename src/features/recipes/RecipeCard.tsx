@@ -214,17 +214,19 @@ export default function RecipeCard({
                 aria-expanded={open}
                 className="block w-full p-4 text-left"
               >
-                {/* el tiempo va junto al nombre si cabe; si no, pasa entero a la línea de abajo (flex-wrap) */}
-                <div className="flex flex-wrap items-baseline gap-x-2 pr-7">
-                  <h3 className="min-w-0 text-lg font-semibold text-gray-900 dark:text-gray-100">{recipe.title}</h3>
+                {/* el tiempo va en línea tras la última palabra del nombre; si no cabe en esa fila, pasa entero a la siguiente (inline-flex + nowrap) */}
+                <h3 className="pr-7 text-lg font-semibold text-gray-900 dark:text-gray-100">
+                  {recipe.title}
+                  {/* espacio normal en vez de margen: si el reloj salta de fila, el espacio se pierde y queda alineado a la izquierda */}
+                  {timeLabel && ' '}
                   {timeLabel && (
-                    <span className="flex items-center gap-1 self-center whitespace-nowrap text-xs text-gray-500 dark:text-gray-400" title="Tiempo estimado">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle text-xs font-normal text-gray-500 dark:text-gray-400" title="Tiempo estimado">
                       <ClockIcon />
                       <span className="sr-only">Tiempo estimado: </span>
                       {timeLabel}
                     </span>
                   )}
-                </div>
+                </h3>
                 {recipeTags.length > 0 && (
                   <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400"><TagNames tags={recipeTags} /></p>
                 )}
